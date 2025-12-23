@@ -1,12 +1,1 @@
-debug.h
-bin
-.venv
-fs
-testdir
-__pycache__
-release
-.idea
-.vscode
-.DS_Store
-.direnv
-src/git_info.py
+specter-diy-repo.txt
