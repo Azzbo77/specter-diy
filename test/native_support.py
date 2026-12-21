@@ -64,6 +64,27 @@ def setup_native_stubs():
         pyb.UART = lambda *args, **kwargs: None
         pyb.USB_VCP = lambda *args, **kwargs: None
 
+        class _DummyPinNamespace:
+            """Stands in for pyb.Pin.cpu.<NAME> (e.g. Pin.cpu.A2)"""
+            def __getattr__(self, name):
+                return name
+
+        class _DummyPin:
+            cpu = _DummyPinNamespace()
+
+        pyb.Pin = _DummyPin
+
+    uscard = _ensure_module("uscard")
+    if not hasattr(uscard, "Reader"):
+        class _DummyReader:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def createConnection(self):
+                return None
+
+        uscard.Reader = _DummyReader
+
     lvgl = _ensure_module("lvgl")
     if not hasattr(lvgl, "SYMBOL"):
         class _Symbol:
@@ -171,6 +192,21 @@ def setup_native_stubs():
         secp256k1.ecdsa_verify = lambda sig, msg, pub: True
         secp256k1.ecdsa_sign_recoverable = lambda msghash, secret: bytes(65)
 
+    utime = _ensure_module("utime")
+    if not hasattr(utime, "time"):
+        import time as _time
+        utime.time = _time.time
+        utime.sleep = _time.sleep
+        utime.sleep_ms = lambda ms: _time.sleep(ms / 1000.0)
+        utime.sleep_us = lambda us: _time.sleep(us / 1000000.0)
+        utime.ticks_ms = lambda: int(_time.time() * 1000)
+        utime.ticks_us = lambda: int(_time.time() * 1000000)
+        utime.ticks_add = lambda ticks, delta: ticks + delta
+        utime.ticks_diff = lambda ticks1, ticks2: ticks1 - ticks2
+        utime.mktime = _time.mktime
+        utime.localtime = _time.localtime
+        utime.gmtime = _time.gmtime
+
     from app import BaseApp
 
     if not hasattr(BaseApp, "_native_original_get_prefix"):
@@ -194,8 +230,8 @@ def setup_native_stubs():
     except ModuleNotFoundError as exc:
         if exc.name.startswith("embit"):
             raise ModuleNotFoundError(
-                "Native test suite requires the 'embit' package. "
-                "Install it with 'pip install -r test/integration/requirements.txt'."
+                "Native test suite requires the embit git submodule. "
+                "Run 'git submodule update --init --recursive'."
             ) from exc
         raise
 
